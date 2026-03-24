@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mission: KI-Canvas - Workshop Edition</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in-up { animation: fadeInUp 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes popIn { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        .animate-pop-in { animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-10px); } }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        .animate-shake { animation: shake 0.3s ease-in-out; }
+        
+        .btn-3d { transition: all 0.1s; box-shadow: 0 6px 0 rgba(0,0,0,0.2); }
+        .btn-3d:active:not(:disabled) { transform: translateY(6px); box-shadow: 0 0px 0 rgba(0,0,0,0.2); }
+        
+        .island-3d { box-shadow: 0 10px 0 rgba(0,0,0,0.15); transition: transform 0.2s, box-shadow 0.2s; }
+        .island-3d:hover:not(:disabled) { transform: translateY(-5px); box-shadow: 0 15px 0 rgba(0,0,0,0.15); }
+        
+        /* Modernes KI Theme Colors */
+        .bg-screenshot-sky { background-color: #f8fafc; }
+        .text-screenshot-dark { color: #0f172a; }
+        .bg-screenshot-dark { background-color: #0f172a; }
+        .bg-screenshot-panel { background-color: #1e293b; }
+    </style>
+</head>
+<body class="bg-slate-100 overflow-x-hidden font-sans select-none text-slate-800">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const shuffleArray = (array) => {
+            let newArr = [...array];
+            for (let i = newArr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
+            }
+            return newArr;
+        };
+
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        // --- UI HILFS-KOMPONENTEN ---
+        const Button3D = ({ children, onClick, color = "blue", className = "", disabled = false }) => {
+            const colors = {
+                blue: "bg-indigo-600 hover:bg-indigo-500 text-white",
+                green: "bg-emerald-500 hover:bg-emerald-400 text-white",
+                emerald: "bg-emerald-500 hover:bg-emerald-400 text-white",
+                red: "bg-rose-500 hover:bg-rose-400 text-white",
+                yellow: "bg-amber-400 hover:bg-amber-300 text-amber-900",
+                purple: "bg-violet-600 hover:bg-violet-500 text-white",
+                gray: "bg-slate-400 hover:bg-slate-300 text-white",
+                teal: "bg-teal-500 hover:bg-teal-400 text-white",
+                orange: "bg-orange-500 hover:bg-orange-400 text-white"
+            };
+            const safeColor = colors[color] ? color : "blue";
+            return (
+                <button onClick={onClick} disabled={disabled} className={`btn-3d w-full py-4 font-bold text-xl rounded-2xl ${colors[safeColor]} ${disabled ? 'opacity-50 cursor-not-allowed transform-none shadow-none' : ''} ${className}`}>
+                    {children}
+                </button>
+            );
+        };
+
+        const DialogBox = ({ title, icon, children, color = "blue" }) => {
+            const styles = {
+                blue: "bg-indigo-50 border-indigo-300 text-indigo-900",
+                yellow: "bg-amber-50 border-amber-300 text-amber-900",
+                red: "bg-rose-50 border-rose-300 text-rose-900",
+                green: "bg-emerald-50 border-emerald-300 text-emerald-900",
+                emerald: "bg-emerald-50 border-emerald-300 text-emerald-900",
+                purple: "bg-violet-50 border-violet-300 text-violet-900",
+                teal: "bg-teal-50 border-teal-300 text-teal-900",
+                orange: "bg-orange-50 border-orange-300 text-orange-900"
+            };
+            const safeColor = styles[color] ? color : "blue";
+            return (
+                <div className={`${styles[safeColor].split(' ')[0]} p-6 rounded-3xl border-b-8 border-x-4 border-t-4 ${styles[safeColor].split(' ')[1]} mb-6 shadow-lg`}>
+                    <h3 className={`font-black text-2xl ${styles[safeColor].split(' ')[2]} mb-4 flex items-center gap-3`}>
+                        <div className={`w-12 h-12 rounded-full flex items-center justify-center bg-white shadow-sm border-2 ${styles[safeColor].split(' ')[1]}`}>
+                            <i className={`fa-solid ${icon} text-2xl`}></i>
+                        </div>
+                        {title}
+                    </h3>
+                    <div className="space-y-4 text-slate-700 font-medium text-lg leading-relaxed">{children}</div>
+                </div>
+            );
+        };
+
+        const BotCharacter = () => (
+            <div className="relative flex flex-col items-center animate-float z-50 transition-transform">
+                <div className="absolute -top-8 bg-indigo-600 text-white text-[12px] font-black px-3 py-1 rounded-full shadow-lg border-2 border-white">Sparky!</div>
+                <div className="relative bg-white w-16 h-16 border-4 border-indigo-500 rounded-2xl flex flex-col items-center justify-center shadow-lg">
+                    <div className="flex gap-2 mb-1">
+                        <div className="w-3 h-3 bg-indigo-500 rounded-full animate-pulse"></div>
+                        <div className="w-3 h-3 bg-indigo-500 rounded-full animate-pulse" style={{animationDelay: '0.2s'}}></div>
+                    </div>
+                    <div className="w-6 h-2 border-b-4 border-indigo-400 rounded-full mt-1"></div>
+                </div>
+            </div>
+        );
+
+        const ReadTimerButton = ({ onClick, color, children, time = 10 }) => {
+            const [timeLeft, setTimeLeft] = useState(time); 
+            useEffect(() => {
+                if (timeLeft > 0) {
+                    const timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
+                    return () => clearTimeout(timer);
+                }
+            }, [timeLeft]);
+            const isWaiting = timeLeft > 0;
+            return (
+                <Button3D color={isWaiting ? "gray" : color} onClick={onClick} disabled={isWaiting}>
+                    {isWaiting ? (
+                        <span className="flex justify-center items-center gap-2 text-slate-100">
+                            <i className="fa-solid fa-spinner animate-spin"></i> Zeit zum Lesen... ({timeLeft}s)
+                        </span>
+                    ) : children}
+                </Button3D>
+            );
+        };
+
+        const MCLevel = ({ title, icon, color, text, options, onComplete }) => {
+            const [opts, setOpts] = useState(() => shuffleArray(options));
+            const [errorMsg, setErrorMsg] = useState('');
+            const [selectedId, setSelectedId] = useState(null);
+            const [isLocked, setIsLocked] = useState(false);
+
+            const handlePick = async (opt) => {
+                if(isLocked) return;
+                setIsLocked(true);
+                setSelectedId(opt.text);
+
+                if(opt.correct) { 
+                    setErrorMsg(''); 
+                    await sleep(800);
+                    onComplete(); 
+                } else { 
+                    setErrorMsg(opt.msg || 'Das stimmt nicht ganz. Versuch es noch einmal!'); 
+                    await sleep(1500);
+                    setSelectedId(null);
+                    setOpts(shuffleArray([...opts])); 
+                    setIsLocked(false);
+                }
+            };
+
+            return (
+                <div className="animate-pop-in">
+                    <DialogBox title={title} icon={icon} color={color}>
+                        <div className="mb-4">{text}</div>
+                        <div className="space-y-3">
+                            {opts.map((opt, i) => {
+                                let btnStyle = "bg-white hover:bg-slate-50 border-slate-200 text-slate-800";
+                                if (selectedId === opt.text) {
+                                    btnStyle = opt.correct ? "bg-emerald-100 border-emerald-500 text-emerald-900" : "bg-rose-100 border-rose-500 text-rose-900";
+                                }
+                                return (
+                                    <button key={i} disabled={isLocked} onClick={()=>handlePick(opt)} className={`w-full p-4 rounded-xl border-4 font-bold text-left transition-all ${btnStyle}`}>
+                                        {opt.text}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </DialogBox>
+                    {errorMsg && <p className="text-center font-bold text-rose-500 animate-pop-in">{errorMsg}</p>}
+                </div>
+            );
+        };
+
+        // --- LEVEL INHALTE FÜR WORKSHOP ---
+
+        // WELT 1: THEORIE
+        const L1_1 = ({ onComplete }) => (
+            <div className="animate-pop-in">
+                <DialogBox title="Das Problem" icon="fa-moon" color="purple">
+                    <p><b>Sparky (dein KI-Assistent) sagt:</b> "Hallo! Schön, dass ihr da seid. Kennt ihr das?"</p>
+                    <p>Es ist 23:30 Uhr. Der Kaffee ist kalt, der Schreibtisch voll. Ihr sucht nach Material für den Einstieg, formuliert Arbeitsaufträge um, sucht verzweifelt nach einem passenden Bild zur Differenzierung...</p>
+                    <p className="font-bold text-violet-700">Die Unterrichtsplanung frisst eure Zeit.</p>
+                </DialogBox>
+                <ReadTimerButton color="purple" time={5} onClick={onComplete}>Kommt mir bekannt vor... 😫</ReadTimerButton>
+            </div>
+        );
+
+        const L1_2 = ({ onComplete }) => (
+            <MCLevel 
+                title="Die Lösung" icon="fa-lightbulb" color="yellow"
+                text="KI-Tools wie Gemini können uns diese Arbeit nicht komplett abnehmen, ABER sie können uns massiv entlasten. Wobei hilft euch eine KI bei der Erstellung eines Lernpfades am meisten?"
+                options={[
+                    { text: "Als Sparringspartner für Ideen, zum Generieren von Texten & Differenzierungs-Aufgaben.", correct: true },
+                    { text: "Die KI druckt mir meine Arbeitsblätter automatisch aus und legt sie ins Fach.", correct: false, msg: "Leider hat die KI (noch) keine physischen Arme für den Kopierer." },
+                    { text: "Die KI übernimmt die Aufsicht auf dem Schulhof.", correct: false, msg: "Schön wär's! Aber wir bleiben in der Vorbereitung." }
+                ]}
+                onComplete={onComplete}
+            />
+        );
+
+        const L1_3 = ({ onComplete }) => (
+            <div className="animate-pop-in">
+                <DialogBox title="Was ist ein interaktiver Lernpfad?" icon="fa-route" color="teal">
+                    <p>Ein interaktiver Lernpfad ist mehr als ein digitales Arbeitsblatt.</p>
+                    <ul className="list-disc list-inside space-y-2 font-bold text-teal-800 bg-white p-4 rounded-xl border border-teal-200">
+                        <li><b>Strukturiert:</b> Klarer Start, Etappen und ein Ziel.</li>
+                        <li><b>Aktivierend:</b> Schüler konsumieren nicht nur, sie klicken, entscheiden und prüfen sich selbst.</li>
+                        <li><b>Differenzierend:</b> Hilfestellungen (Scaffolding) sind unsichtbar eingebaut und bei Bedarf abrufbar.</li>
+                    </ul>
+                    <p className="mt-4">Genau so, wie ihr euch gerade durch diese App klickt!</p>
+                </DialogBox>
+                <ReadTimerButton color="teal" time={8} onClick={onComplete}>Theorie verstanden! Weiter!</ReadTimerButton>
+            </div>
+        );
+
+        // WELT 2: WISSENSCHAFTLICHER HINTERGRUND
+        const L2_1 = ({ onComplete }) => (
+            <div className="animate-pop-in">
+                <DialogBox title="Lernpsychologie" icon="fa-book-open" color="green">
+                    <p>Wissenschaftlich betrachtet basieren Lernpfade auf dem Konzept des <b>selbstregulierten Lernens</b> (z.B. nach Zimmerman).</p>
+                    <p>Zudem greifen sie die <b>Cognitive Load Theory</b> (Sweller) auf: Indem komplexe Themen in kleine "Chunks" (Häppchen) portioniert werden, wird das Arbeitsgedächtnis der Lernenden nicht überlastet.</p>
+                    <p className="font-bold text-emerald-700">Fazit: Strukturierte Pfade senken die kognitive Hürde!</p>
+                </DialogBox>
+                <ReadTimerButton color="green" time={6} onClick={onComplete}>Theorie verinnerlicht!</ReadTimerButton>
+            </div>
+        );
+
+        const L2_2 = ({ onComplete }) => (
+            <div className="animate-pop-in">
+                <DialogBox title="TPACK & KI" icon="fa-network-wired" color="blue">
+                    <p>Das <b>TPACK-Modell</b> (Koehler & Mishra) beschreibt erfolgreichen Unterricht als Schnittmenge aus Technik (T), Pädagogik (P) und Fachwissen (CK).</p>
+                    <p>KI-Tools wie Gemini fungieren hier als Katalysator: Sie helfen uns, unser Fachwissen und unsere pädagogischen Ideen rasend schnell in ein technisches Format (den Lernpfad) zu übersetzen.</p>
+                    <p className="mt-2 bg-blue-100 p-3 rounded-xl border border-blue-200 text-sm">Der größte Gewinn laut empirischer Bildungsforschung (z.B. Hattie-Studie): Wenn die KI uns bei der Planung entlastet, haben wir im Unterricht mehr Zeit für das Wichtigste – die <b>Beziehungsarbeit</b> zu den Lernenden.</p>
+                </DialogBox>
+                <ReadTimerButton color="blue" time={8} onClick={onComplete}>Klingt logisch!</ReadTimerButton>
+            </div>
+        );
+
+        const L2_3 = ({ onComplete }) => (
+            <MCLevel 
+                title="Wissens-Check: Evidenz" icon="fa-graduation-cap" color="purple"
+                text="Wie entlastet der Einsatz von KI-generierten Lernpfaden den Unterricht laut aktueller Forschung am effektivsten?"
+                options={[
+                    { text: "Durch 'Chunking' wird der Cognitive Load reduziert, während Lehrkräfte Zeit für Beziehungsarbeit gewinnen.", correct: true },
+                    { text: "Die KI übernimmt die gesamte pädagogische Beziehungsarbeit zur Klasse.", correct: false, msg: "Falsch! Beziehungsarbeit bleibt immer die Kernaufgabe des Menschen." },
+                    { text: "Lernpfade machen didaktisches Fachwissen völlig überflüssig.", correct: false, msg: "Nein, laut TPACK-Modell ist Fachwissen (CK) die unverzichtbare Basis." }
+                ]}
+                onComplete={onComplete}
+            />
+        );
+
+        // WELT 3: BEST-PRACTICE (Gemini & Canva)
+        const L3_1 = ({ onComplete }) => (
+            <div className="animate-pop-in">
+                <DialogBox title="Der Workflow" icon="fa-gears" color="blue">
+                    <p>Effiziente Planung ist keine Zauberei, sondern eine Methode. Unser Workflow besteht aus zwei mächtigen Tools:</p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                        <div className="bg-white p-4 rounded-xl border-2 border-indigo-200 text-center">
+                            <i className="fa-solid fa-brain text-4xl text-indigo-500 mb-2"></i>
+                            <h4 className="font-bold text-xl mb-2">1. Das Gehirn (Gemini)</h4>
+                            <p className="text-sm">Generiert Struktur, Texte, Multiple-Choice Fragen und Fallbeispiele in Sekunden.</p>
+                        </div>
+                        <div className="bg-white p-4 rounded-xl border-2 border-cyan-200 text-center">
+                            <i className="fa-solid fa-palette text-4xl text-cyan-500 mb-2"></i>
+                            <h4 className="font-bold text-xl mb-2">2. Die Leinwand (Canva)</h4>
+                            <p className="text-sm">Macht aus dem KI-Text ein visuelles, interaktives Erlebnis (Präsentationen, Websites).</p>
+                        </div>
+                    </div>
+                </DialogBox>
+                <ReadTimerButton color="blue" time={8} onClick={onComplete}>Teamwork der Tools!</ReadTimerButton>
+            </div>
+        );
+
+        const L3_2 = ({ onComplete }) => (
+            <div className="animate-pop-in">
+                <DialogBox title="Wissenschaft: Prompt Engineering" icon="fa-microscope" color="emerald">
+                    <p>Prompt Engineering ist mittlerweile ein eigenes Forschungsfeld. Aktuelle Studien belegen, dass die Art der Fragestellung die Qualität des KI-Outputs messbar verändert:</p>
+                    <ul className="list-disc list-inside space-y-3 mt-4 text-sm md:text-base font-medium text-slate-700">
+                        <li><b>Chain-of-Thought (CoT):</b> <i>Wei et al. (2022)</i> zeigten, dass der Zusatz <i>"Denke Schritt für Schritt"</i> die logische Problemlösungsfähigkeit von KIs massiv steigert, da die KI gezwungen wird, Zwischenschritte zu generieren.</li>
+                        <li><b>Few-Shot Prompting:</b> Laut <i>Brown et al. (2020)</i> liefert die KI wesentlich präzisere und didaktisch passgenauere Ergebnisse, wenn man ihr im Prompt 1-2 konkrete Beispiele (sog. "Shots") vorgibt, anstatt die Aufgabe nur abstrakt zu beschreiben.</li>
+                        <li><b>Persona-Adoption (Role Prompting):</b> Forschungen belegen, dass die Zuweisung einer klaren Expertenrolle (z.B. "Handle als erfahrener Didaktik-Professor") den Output durch gezielte Aktivierung von fachspezifischem Vokabular und Struktur drastisch optimiert.</li>
+                    </ul>
+                </DialogBox>
+                <ReadTimerButton color="green" time={8} onClick={onComplete}>Wissenschaftlich belegt!</ReadTimerButton>
+            </div>
+        );
+
+        const L3_3 = ({ onComplete }) => {
+            const [slots, setSlots] = useState({0: null, 1: null, 2: null, 3: null});
+            const [msg, setMsg] = useState('');
+            const blocks = [
+                {id: 'B', text: 'Aufgabe (Was soll sie tun?)', color: 'bg-emerald-100 border-emerald-500'},
+                {id: 'C', text: 'Format (Wie soll das Ergebnis aussehen?)', color: 'bg-amber-100 border-amber-500'},
+                {id: 'A', text: 'Rolle (Wer ist die KI?)', color: 'bg-indigo-100 border-indigo-500'},
+                {id: 'D', text: 'Zielgruppe (Für wen?)', color: 'bg-rose-100 border-rose-500'}
+            ];
+            
+            const handleBlockClick = (block) => {
+                const emptySlot = Object.keys(slots).find(k => slots[k] === null);
+                if(emptySlot !== undefined) {
+                    setSlots({...slots, [emptySlot]: block});
+                }
+            };
+
+            const removeBlock = (key) => {
+                setSlots({...slots, [key]: null});
+                setMsg('');
+            };
+
+            const checkSolution = () => {
+                // Richtige Reihenfolge: Rolle -> Aufgabe -> Format -> Zielgruppe (A, B, C, D)
+                if(slots[0]?.id==='A' && slots[1]?.id==='B' && slots[2]?.id==='C' && slots[3]?.id==='D') {
+                    setMsg('Perfekt! Das ist das Erfolgsrezept für gute Prompts!');
+                    setTimeout(() => onComplete(), 2000);
+                } else {
+                    setMsg('Noch nicht ganz richtig. Denkt an: 1. Wer bist du? (Persona-Adoption!) 2. Was sollst du tun? 3. Wie soll es aussehen? 4. Für wen?');
+                }
+            };
+
+            const allFilled = Object.values(slots).every(v => v !== null);
+            const availableBlocks = blocks.filter(b => !Object.values(slots).some(s => s?.id === b.id));
+
+            return (
+                <div className="animate-pop-in">
+                    <DialogBox title="Prompt-Baukasten" icon="fa-puzzle-piece" color="purple">
+                        <p>Wenden wir die Wissenschaft an: Damit Gemini euch guten Content liefert, nutzen wir die <b>Persona-Adoption</b> und eine klare Struktur.</p>
+                        <p className="font-bold mb-4">Ordne die Bausteine für einen perfekten Basis-Prompt in die logische Reihenfolge:</p>
+                        
+                        <div className="flex flex-wrap gap-2 mb-6">
+                            {availableBlocks.map(b => (
+                                <button key={b.id} onClick={()=>handleBlockClick(b)} className={`px-4 py-2 rounded-lg border-2 font-bold cursor-pointer transition-transform hover:scale-105 ${b.color}`}>
+                                    {b.text}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="space-y-2 bg-slate-100 p-4 rounded-xl border-4 border-slate-200">
+                            {[0,1,2,3].map(i => (
+                                <div key={i} onClick={()=>removeBlock(i)} className={`h-12 w-full rounded-lg border-2 border-dashed flex items-center px-4 font-bold cursor-pointer
+                                    ${slots[i] ? slots[i].color.replace('border-', 'border-solid border-') : 'border-slate-400 text-slate-400 bg-white hover:bg-slate-50'}`}>
+                                    {slots[i] ? slots[i].text : `${i+1}. Baustein hier einfügen...`}
+                                </div>
+                            ))}
+                        </div>
+                        
+                        {msg && <p className={`mt-4 font-bold ${msg.includes('Perfekt') ? 'text-emerald-600' : 'text-rose-500'}`}>{msg}</p>}
+                    </DialogBox>
+                    <Button3D color="purple" disabled={!allFilled || msg.includes('Perfekt')} onClick={checkSolution}>Prompt prüfen!</Button3D>
+                </div>
+            );
+        };
+
+        const L3_4 = ({ onComplete }) => (
+            <div className="animate-pop-in">
+                <DialogBox title="Von Text zu Canvas" icon="fa-magic-wand-sparkles" color="teal">
+                    <p>Sobald Gemini die Inhalte (z.B. Station 1: Infotext, Station 2: Quiz) generiert hat, gehen wir zu Canva.</p>
+                    <div className="bg-teal-100 p-4 rounded-xl border-2 border-teal-300 mt-4 text-sm md:text-base font-medium">
+                        <p className="font-black mb-2"><i className="fa-solid fa-check-circle text-teal-600"></i> Best Practices für Canva-Lernpfade:</p>
+                        <ul className="list-disc list-inside space-y-1 ml-2">
+                            <li>Nutzt das Format <b>"Website"</b> oder <b>"Präsentation"</b>.</li>
+                            <li>Setzt <b>Hyperlinks</b> auf Schaltflächen (z.B. "Zur nächsten Station"), um Navigation zu erzeugen.</li>
+                            <li>Versteckt "Musterlösungen" auf extra Folien, die nur über einen Link erreichbar sind.</li>
+                        </ul>
+                    </div>
+                </DialogBox>
+                <ReadTimerButton color="teal" time={5} onClick={onComplete}>Verstanden!</ReadTimerButton>
+            </div>
+        );
+
+        // WELT 4: TRANSITION (Der Auftrag)
+        const L4_1 = ({ onComplete }) => (
+            <div className="animate-pop-in text-center bg-indigo-900 p-8 md:p-12 rounded-[3rem] shadow-2xl border-8 border-indigo-400 text-white">
+                <i className="fa-solid fa-clipboard-list text-7xl text-amber-400 mb-6 animate-bounce"></i>
+                <h2 className="text-4xl font-black mb-4">Theorie abgeschlossen!</h2>
+                <p className="text-xl text-indigo-200 mb-8 font-medium">Ihr wisst nun, warum Lernpfade toll sind und wie die KI-Werkzeuge ineinandergreifen.</p>
+                
+                <div className="bg-white/10 p-6 rounded-2xl border border-white/20 mb-8 text-left">
+                    <h3 className="font-bold text-2xl text-amber-300 mb-3"><i className="fa-solid fa-bullseye"></i> Euer Auftrag für den Hands-on-Teil:</h3>
+                    <ol className="list-decimal list-inside space-y-3 text-lg">
+                        <li>Sucht euch ein <b>Unterrichtsthema</b> eurer Wahl aus.</li>
+                        <li>Öffnet <b>Gemini</b> und nutzt einen starken Prompt für die Struktur.</li>
+                        <li>Öffnet <b>Canva</b> und baut den Pfad visuell auf.</li>
+                    </ol>
+                </div>
+                
+                <p className="text-amber-200 font-bold mb-8 animate-pulse"><i className="fa-solid fa-pen-to-square"></i> Wichtig: Wenn ihr offene Fragen oder Grenzen der KI bemerkt, notiert diese bitte auf den Zetteln am Tisch für unsere Abschlussrunde!</p>
+
+                <Button3D color="yellow" onClick={onComplete}>Auftrag verstanden!</Button3D>
+            </div>
+        );
+
+        // WELT 5: GAMIFICATION
+        const L5_1 = ({ onComplete }) => (
+            <div className="animate-pop-in">
+                <DialogBox title="Wissenschaft: Gamification" icon="fa-dice" color="orange">
+                    <p>Warum lieben Schüler Spiele? Die Wissenschaft (Deterding et al., 2011) nennt es <b>Gamification</b>: Die Anwendung spieltypischer Elemente in einem spielfremden Kontext.</p>
+                    <p className="mt-3">Die <b>Self-Determination Theory (Deci & Ryan)</b> erklärt die Magie dahinter: Lernende werden intrinsisch motiviert, wenn drei psychologische Grundbedürfnisse erfüllt sind:</p>
+                    <ul className="list-disc list-inside space-y-2 mt-3 text-slate-700 bg-white p-4 rounded-xl border border-orange-200">
+                        <li><b>Autonomie:</b> Eigene Entscheidungen im Lernpfad treffen.</li>
+                        <li><b>Kompetenzerleben:</b> Sofortiges Feedback und sichtbarer Fortschritt (XP, Level).</li>
+                        <li><b>Soziale Eingebundenheit:</b> Gemeinsame Ziele, Ranglisten oder Team-Missionen.</li>
+                    </ul>
+                    <p className="mt-3 font-bold text-orange-800">Die Folge: Ein Flow-Erlebnis, eine höhere Fehlertoleranz und maximales Engagement!</p>
+                </DialogBox>
+                <ReadTimerButton color="orange" time={8} onClick={onComplete}>Ich will das im Unterricht!</ReadTimerButton>
+            </div>
+        );
+
+        const L5_2 = ({ onComplete }) => (
+            <div className="animate-pop-in">
+                <DialogBox title="Gamification-Prompts" icon="fa-puzzle-piece" color="emerald">
+                    <p>Unser Prompt-Rezept aus Welt 3 lässt sich hervorragend mit spielerischen Elementen würzen. Sagt der KI einfach genau, welche Gamification-Elemente sie einbauen soll:</p>
+                    <div className="space-y-4 mt-4">
+                        <div className="bg-slate-900 text-emerald-300 p-4 rounded-xl font-mono text-sm shadow-inner border-l-4 border-emerald-500">
+                            <span className="text-emerald-500 font-black"># STORYTELLING</span><br/>
+                            "Verwandle den Lernpfad in ein Abenteuer. Die Schüler sind Mikronauten, die in eine Pflanzenzelle reisen. Formuliere die Texte aus der Sicht der Bordcomputer-KI."
+                        </div>
+                        <div className="bg-slate-900 text-amber-300 p-4 rounded-xl font-mono text-sm shadow-inner border-l-4 border-amber-500">
+                            <span className="text-amber-500 font-black"># BELOHNUNGSSYSTEM</span><br/>
+                            "Vergib für jede korrekte Antwort Erfahrungspunkte (XP). Wenn sie Station 3 erreichen, erhalten sie den Badge 'Photosynthese-Meister'."
+                        </div>
+                        <div className="bg-slate-900 text-indigo-300 p-4 rounded-xl font-mono text-sm shadow-inner border-l-4 border-indigo-500">
+                            <span className="text-indigo-500 font-black"># WAHLMÖGLICHKEITEN (Autonomie)</span><br/>
+                            "Biete am Ende von Station 1 zwei Wege an: Weg A (für Entdecker, schwerer) und Weg B (für Forscher, mit mehr Hilfestellungen)."
+                        </div>
+                    </div>
+                </DialogBox>
+                <Button3D color="green" onClick={onComplete}>Prompts gespeichert!</Button3D>
+            </div>
+        );
+
+        // WELT 6: DAS MEISTER-REZEPT (Master-Prompt)
+        const L6_1 = ({ onComplete }) => (
+            <div className="animate-pop-in">
+                <DialogBox title="Der Ultimative Master-Prompt" icon="fa-wand-magic-sparkles" color="purple">
+                    <p>Hier ist euer Schweizer Taschenmesser. Dieser Prompt vereint <b>Rollenübernahme, Chain of Thought, Formatierung und Gamification</b>. Kopiert ihn, passt die Inhalte in den eckigen Klammern an und lasst Gemini zaubern!</p>
+                    
+                    <div className="bg-slate-900 text-indigo-200 p-6 rounded-xl font-mono text-xs md:text-sm leading-relaxed mt-4 shadow-inner border-l-4 border-purple-500 overflow-y-auto max-h-[55vh] custom-scrollbar select-all">
+                        <span className="text-purple-400 font-black text-base"># ROLLE & EXPERTISE</span><br/>
+                        Du bist ein erfahrener Lehrer, Meister der Didaktik und Experte für E-Learning und Gamification. Du schreibst begeisternde und lehrreiche Texte.<br/><br/>
+                        
+                        <span className="text-purple-400 font-black text-base"># KONTEXT & ZIELGRUPPE</span><br/>
+                        - Thema: [DEIN THEMA, z.B. Die Französische Revolution]<br/>
+                        - Zielgruppe: [DEINE KLASSE, z.B. 8. Klasse Gesamtschule]<br/>
+                        - Lernziel: Die Lernenden sollen am Ende [ZIEL EINFÜGEN, z.B. die Ursachen der Revolution benennen können].<br/><br/>
+                        
+                        <span className="text-purple-400 font-black text-base"># AUFGABE & GAMIFICATION</span><br/>
+                        Erstelle die inhaltliche Struktur für einen digitalen, gamifizierten Lernpfad mit exakt [ANZAHL, z.B. 3] Stationen.<br/>
+                        - Rahmengeschichte: Verwandle das Thema in ein Abenteuer (z.B. [STORY-IDEE, z.B. Als Zeitreisende im Jahr 1789]).<br/>
+                        - Belohnungen: Integriere ein Punktesystem (XP) pro Station und einen finalen Badge am Ende.<br/><br/>
+                        
+                        <span className="text-emerald-400 font-black text-base"># METHODE (Chain of Thought)</span><br/>
+                        Denke Schritt für Schritt:<br/>
+                        1. Entwirf erst unsichtbar die didaktische Progression.<br/>
+                        2. Skizziere die Dramaturgie der Rahmengeschichte.<br/>
+                        3. Formuliere erst danach die finalen, zielgruppengerechten Texte für die Lernenden.<br/><br/>
+                        
+                        <span className="text-purple-400 font-black text-base"># FORMAT-VORGABEN (PRO STATION)</span><br/>
+                        Gib mir für JEDE Station exakt diese Bausteine, übersichtlich mit Markdown formatiert:<br/>
+                        1. <b>Titel:</b> Fesselnd und thematisch passend.<br/>
+                        2. <b>Infotext:</b> Maximal 3 bis 4 Sätze, um den Cognitive Load gering zu halten!<br/>
+                        3. <b>Interaktion:</b> Eine Multiple-Choice-Frage (1x Richtig, 3x plausible Distraktoren).<br/>
+                        4. <b>Feedback:</b> Kurzes, motivierendes Feedback für JEDE der 4 Antwortmöglichkeiten.<br/>
+                        5. <b>Canva-Tipp:</b> Eine konkrete Bild- oder Icon-Idee für das Layout dieser Station.<br/>
+                        6. <b>Gamification:</b> Erwähnung der gewonnenen XP.
+                    </div>
+                </DialogBox>
+                <Button3D color="purple" onClick={onComplete}>Perfekt! Jetzt geht's an die eigene Umsetzung!</Button3D>
+            </div>
+        );
+
+
+        // --- WELT DEFINITIONEN ---
+        const WORLDS = [
+            { id: 1, title: "Die Theorie-Basis", levels: [{n: "1-1", C: L1_1}, {n: "1-2", C: L1_2}, {n: "1-3", C: L1_3, boss: true}] },
+            { id: 2, title: "Wissenschaft", levels: [{n: "2-1", C: L2_1}, {n: "2-2", C: L2_2}, {n: "2-3", C: L2_3, boss: true}] },
+            { id: 3, title: "Die KI-Werkstatt", levels: [{n: "3-1", C: L3_1}, {n: "3-2", C: L3_2}, {n: "3-3", C: L3_3}, {n: "3-4", C: L3_4, boss: true}] },
+            { id: 4, title: "Der Auftrag", levels: [{n: "4-1", C: L4_1, boss: true}] },
+            { id: 5, title: "Gamification", levels: [{n: "5-1", C: L5_1}, {n: "5-2", C: L5_2, boss: true}] },
+            { id: 6, title: "Meister-Rezept", levels: [{n: "6-1", C: L6_1, boss: true}] }
+        ];
+
+        // --- HAUPT-APP ---
+        const App = () => {
+            const [studentName, setStudentName] = useState('');
+            const [view, setView] = useState('login'); 
+            
+            const [maxUnlocked, setMaxUnlocked] = useState('1-1');
+            const [activeWorldId, setActiveWorldId] = useState(1);
+            const [activeLevelId, setActiveLevelId] = useState(null);
+
+            const [showCheatModal, setShowCheatModal] = useState(false);
+            const [cheatPw, setCheatPw] = useState('');
+            const [cheatError, setCheatError] = useState('');
+            
+            const handleCheat = () => {
+                if(cheatPw === 'Sonnenschein') {
+                    setMaxUnlocked('win');
+                    setShowCheatModal(false);
+                    setCheatPw('');
+                    setCheatError('');
+                } else {
+                    setCheatError('Passwort inkorrekt!');
+                }
+            };
+
+            const isUnlocked = (lvlId) => {
+                if (maxUnlocked === 'win') return true;
+                const [w1, l1] = lvlId.split('-').map(Number);
+                const [w2, l2] = maxUnlocked.split('-').map(Number);
+                if (w1 < w2) return true;
+                if (w1 === w2 && l1 <= l2) return true;
+                return false;
+            };
+
+            const isCompleted = (lvlId) => {
+                if (maxUnlocked === 'win') return true;
+                const [w1, l1] = lvlId.split('-').map(Number);
+                const [w2, l2] = maxUnlocked.split('-').map(Number);
+                if (w1 < w2) return true;
+                if (w1 === w2 && l1 < l2) return true;
+                return false;
+            };
+
+            const getNextLvl = (currId) => {
+                const [w, l] = currId.split('-').map(Number);
+                const currentWorld = WORLDS.find(world => world.id === w);
+                if (l < currentWorld.levels.length) {
+                    return `${w}-${l+1}`;
+                } else if (w < WORLDS.length) {
+                    return `${w+1}-1`;
+                } else {
+                    return 'win';
+                }
+            };
+
+            const onLevelComplete = () => {
+                const nextId = getNextLvl(activeLevelId);
+                if (nextId === 'win') { 
+                    setMaxUnlocked('win');
+                    setView('win'); 
+                } else {
+                    const [nextW, nextL] = nextId.split('-').map(Number);
+                    if (!isUnlocked(nextId)) setMaxUnlocked(nextId);
+                    if (nextW > activeWorldId) { setView('overview'); } else { setView('world'); }
+                }
+            };
+
+            const maxW = maxUnlocked === 'win' ? WORLDS.length : maxUnlocked.split('-').map(Number)[0];
+            const maxL = maxUnlocked === 'win' ? 1 : maxUnlocked.split('-').map(Number)[1];
+
+            if (view === 'login') {
+                return (
+                    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 font-sans bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
+                        <div className="relative bg-white p-10 mt-16 rounded-[2.5rem] shadow-2xl text-center max-w-lg border-8 border-indigo-500 animate-pop-in w-full">
+                            <div className="absolute -top-24 left-1/2 transform -translate-x-1/2 scale-125 origin-bottom z-50">
+                                <BotCharacter />
+                            </div>
+                            
+                            <h1 className="text-3xl font-black text-slate-800 mb-2 mt-6">Willkommen im KI-Labor!</h1>
+                            <p className="text-slate-600 mb-8 font-medium">Um den Workshop-Lernpfad zu starten, trage bitte deinen Namen (oder Teamnamen) ein.</p>
+                            <input 
+                                type="text" 
+                                value={studentName} 
+                                onChange={e => setStudentName(e.target.value)}
+                                placeholder="Euer Name..."
+                                className="w-full p-4 text-xl border-4 border-slate-200 rounded-xl mb-6 text-center focus:border-indigo-500 outline-none transition-colors"
+                                onKeyDown={e => { if(e.key === 'Enter' && studentName.trim()) setView('overview') }}
+                            />
+                            <Button3D color="blue" disabled={!studentName.trim()} onClick={() => setView('overview')}>MISSION STARTEN</Button3D>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (view === 'win') {
+                return (
+                    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
+                        <div className="bg-white p-12 rounded-[3rem] text-center max-w-2xl border-8 border-emerald-500 shadow-[0_0_50px_rgba(16,185,129,0.3)] animate-pop-in">
+                            <i className="fa-solid fa-laptop-code text-8xl mb-6 text-emerald-500 animate-bounce block"></i>
+                            <h1 className="text-4xl font-black mb-4 text-slate-800">Viel Erfolg beim Bauen!</h1>
+                            <p className="text-xl text-slate-600 mb-8 font-medium">Nutzt jetzt Gemini und Canva, um euren eigenen ersten KI-gestützten Lernpfad zu kreieren.</p>
+                            <p className="text-sm text-slate-400 font-bold mb-8">Dieser Lernpfad dient euch als Inspiration für Struktur und Interaktion.</p>
+                            <Button3D color="green" onClick={() => { setMaxUnlocked('1-1'); setActiveWorldId(1); setView('overview'); }}>Zurück zur Übersicht</Button3D>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (view === 'level') {
+                let LvlComp = null;
+                WORLDS.forEach(w => w.levels.forEach(l => { if(l.n === activeLevelId) LvlComp = l.C; }));
+                return (
+                    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 md:p-8 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
+                        <div className="w-full max-w-3xl bg-white rounded-[2rem] overflow-hidden animate-pop-in shadow-2xl">
+                            <div className="p-4 flex justify-between items-center border-b-4 border-slate-100 bg-white">
+                                <button onClick={()=>setView('world')} className="text-slate-500 hover:text-indigo-600 font-bold flex items-center gap-2 transition-colors"><i className="fa-solid fa-arrow-left"></i> Übersicht</button>
+                                <h2 className="font-black text-xl text-slate-800 tracking-wide">STATION {activeLevelId}</h2>
+                                <div className="w-24"></div>
+                            </div>
+                            <div className="p-6 md:p-10 bg-slate-50">{LvlComp && <LvlComp onComplete={onLevelComplete} />}</div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (view === 'overview') {
+                return (
+                    <div className="min-h-screen bg-slate-900 pb-20 relative overflow-hidden bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] flex flex-col">
+                        {showCheatModal && (
+                            <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[100] animate-pop-in p-4">
+                                <div className="bg-white p-8 rounded-3xl max-w-sm w-full text-center shadow-[0_0_50px_rgba(255,255,0,0.5)]">
+                                    <i className="fa-solid fa-sun text-6xl text-amber-400 mb-4 animate-[spin_10s_linear_infinite]"></i>
+                                    <h2 className="text-2xl font-black mb-4 text-amber-600">Geheim-Menü</h2>
+                                    <input type="password" value={cheatPw} onChange={(e) => setCheatPw(e.target.value)} placeholder="Passwort..." className="w-full p-4 text-xl border-4 border-amber-300 rounded-xl mb-4 text-center outline-none focus:border-amber-500" />
+                                    {cheatError && <p className="text-rose-500 font-bold mb-4">{cheatError}</p>}
+                                    <div className="flex gap-4">
+                                        <button onClick={() => {setShowCheatModal(false); setCheatPw(''); setCheatError('');}} className="flex-1 bg-slate-200 font-bold py-3 rounded-xl hover:bg-slate-300 text-slate-800">Abbrechen</button>
+                                        <button onClick={handleCheat} className="flex-1 bg-amber-400 font-bold py-3 rounded-xl hover:bg-amber-500 text-amber-900">Bestätigen</button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                        <button onClick={() => setShowCheatModal(true)} className="absolute top-4 right-4 text-amber-400 opacity-30 hover:opacity-100 hover:rotate-180 transition-all duration-500 z-50 text-4xl cursor-pointer"><i className="fa-solid fa-sun"></i></button>
+
+                        <div className="w-full p-8 text-center z-10 animate-fade-in-up mt-8">
+                            <h1 className="text-4xl md:text-6xl font-black text-white tracking-tight drop-shadow-md">
+                                Mission: <span className="text-indigo-400">KI-Canvas</span>
+                            </h1>
+                            <p className="text-indigo-200 mt-4 font-medium text-lg">Workshop: Interaktive Lernpfade gestalten</p>
+                        </div>
+
+                        <div className="flex flex-wrap justify-center gap-8 max-w-6xl mx-auto px-4 w-full flex-1 items-center relative z-10">
+                            {WORLDS.map((w, i) => {
+                                const wUnlocked = isUnlocked(`${w.id}-1`);
+                                return (
+                                    <button 
+                                        key={w.id} disabled={!wUnlocked} onClick={() => { setActiveWorldId(w.id); setView('world'); }}
+                                        className={`island-3d relative flex flex-col items-center p-6 md:p-8 rounded-[2.5rem] bg-white transition-all duration-300 w-full sm:w-[45%] md:w-64
+                                            ${wUnlocked ? 'hover:-translate-y-2 hover:shadow-[0_20px_40px_rgba(99,102,241,0.2)] border-b-8 border-indigo-500' : 'opacity-60 border-b-8 border-slate-300 cursor-not-allowed grayscale'} `}
+                                        style={{ animationDelay: `${i * 100}ms` }}
+                                    >
+                                        <div className={`w-20 h-20 md:w-24 md:h-24 rounded-full flex items-center justify-center text-3xl md:text-4xl mb-4 md:mb-6 shadow-inner ${wUnlocked ? 'bg-indigo-50 text-indigo-500' : 'bg-slate-100 text-slate-400'}`}>
+                                            {wUnlocked ? <span className="font-black">{w.id}</span> : <i className="fa-solid fa-lock"></i>}
+                                        </div>
+                                        <h2 className="font-black text-xl md:text-2xl text-slate-800 text-center leading-tight">{w.title}</h2>
+                                        
+                                        {wUnlocked && maxUnlocked.startsWith(`${w.id}-`) && (
+                                            <div className="absolute -top-4 -right-4 text-white font-black px-4 py-2 rounded-full shadow-lg animate-bounce bg-rose-500 text-xs md:text-sm">
+                                                HIER!
+                                            </div>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                );
+            }
+
+            const W = WORLDS.find(w => w.id === activeWorldId);
+            let worldProgress = 0;
+            if (maxW > W.id) worldProgress = 100;
+            else if (maxW === W.id) worldProgress = Math.round(((maxL - 1) / W.levels.length) * 100);
+
+            const currentNodes = W.levels.length === 4 ? [
+                { left: '15%', top: '70%' }, { left: '40%', top: '55%' }, { left: '65%', top: '40%' }, { left: '85%', top: '25%' }
+            ] : W.levels.length === 3 ? [
+                { left: '20%', top: '60%' }, { left: '50%', top: '50%' }, { left: '80%', top: '40%' }
+            ] : W.levels.length === 2 ? [
+                { left: '30%', top: '60%' }, { left: '70%', top: '40%' }
+            ] : [{ left: '50%', top: '50%' }];
+
+            return (
+                <div className="min-h-screen bg-slate-900 flex flex-col font-sans bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
+                    <div className="bg-white h-20 w-full flex items-center justify-between px-4 md:px-8 shadow-lg z-50">
+                        <div className="flex items-center gap-4">
+                            <button onClick={()=>setView('overview')} className="bg-slate-100 hover:bg-slate-200 text-slate-600 w-12 h-12 rounded-xl flex items-center justify-center font-black text-xl transition-colors"><i className="fa-solid fa-house"></i></button>
+                            <h1 className="text-slate-800 font-black text-xl md:text-2xl tracking-wide hidden md:block">PHASE {W.id}: {W.title}</h1>
+                        </div>
+                        <div className="flex items-center gap-4">
+                            <div className="text-right">
+                                <div className="font-black text-slate-800 text-sm">FORTSCHRITT</div>
+                                <div className="text-xs text-slate-500 font-bold">{worldProgress}%</div>
+                            </div>
+                            <div className="w-24 md:w-40 h-4 bg-slate-200 rounded-full overflow-hidden">
+                                <div className="h-full bg-indigo-500 transition-all duration-500" style={{ width: `${worldProgress}%` }}></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex-1 flex items-center justify-center p-4 relative">
+                        <div className="w-full max-w-5xl aspect-video relative">
+                            
+                            <svg className="absolute inset-0 w-full h-full pointer-events-none z-10">
+                                {W.levels.map((_, i) => {
+                                    if (i === W.levels.length - 1) return null;
+                                    return (
+                                        <line key={`line-${i}`} x1={currentNodes[i].left} y1={currentNodes[i].top} x2={currentNodes[i+1].left} y2={currentNodes[i+1].top} stroke="#cbd5e1" strokeWidth="6" strokeDasharray="10 10" strokeLinecap="round" />
+                                    );
+                                })}
+                            </svg>
+
+                            {W.levels.map((l, idx) => {
+                                const unl = isUnlocked(l.n);
+                                const comp = isCompleted(l.n);
+                                const curr = l.n === maxUnlocked;
+                                const pos = currentNodes[idx];
+
+                                return (
+                                    <div key={l.n} className="absolute z-20 transform -translate-x-1/2 -translate-y-1/2" style={pos}>
+                                        {curr && <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-4 z-50 pointer-events-none"><BotCharacter /></div>}
+                                        <button 
+                                            disabled={!unl} onClick={() => { setActiveLevelId(l.n); setView('level'); }}
+                                            className={`relative flex items-center justify-center transition-transform hover:scale-110 shadow-xl 
+                                                ${l.boss ? 'w-24 h-24 rounded-[2rem] bg-indigo-600 border-[4px] border-indigo-300 text-white' : 'w-16 h-16 rounded-full bg-white border-[4px] border-slate-300 text-slate-600'}
+                                                ${curr && !l.boss ? 'ring-[6px] ring-indigo-400 bg-white border-indigo-600 text-indigo-600' : ''}
+                                                ${comp && !l.boss ? 'bg-emerald-500 border-emerald-600 text-white' : ''}`}
+                                        >
+                                            {curr && !l.boss && <i className="fa-solid fa-play text-xl ml-1"></i>}
+                                            {!curr && !comp && !l.boss && <i className="fa-solid fa-lock text-slate-400"></i>}
+                                            {comp && !l.boss && <i className="fa-solid fa-check text-xl"></i>}
+                                            {l.boss && <i className={`fa-solid ${unl ? 'fa-flag-checkered text-3xl' : 'fa-lock text-3xl opacity-50'}`}></i>}
+                                        </button>
+                                        <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 whitespace-nowrap text-sm font-bold px-4 py-1 rounded-full bg-white text-slate-800 shadow-md pointer-events-none">
+                                            Station {idx + 1}
+                                        </div>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
